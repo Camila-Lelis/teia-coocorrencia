@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teia de Coocorrência – Modernização do Setor Elétrico</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #060d1a;
+    font-family: 'Segoe UI', sans-serif;
+    color: #e8f0fe;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+  }
+  #canvas { width: 100%; height: 100%; }
+  svg { width: 100%; height: 100%; }
+
+  .link { stroke-opacity: 0.45; pointer-events: none; }
+  .link.highlighted { stroke-opacity: 0.85; }
+  .link.faded { stroke-opacity: 0.05; }
+
+  .node circle {
+    cursor: pointer;
+    stroke-width: 1.5;
+    transition: stroke-width 0.2s;
+  }
+  .node circle:hover { stroke-width: 3; }
+  .node.faded circle { opacity: 0.12; }
+  .node.faded text { opacity: 0.06; }
+
+  .node text {
+    pointer-events: none;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: #060d1a;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+
+  /* Header */
+  #header {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 18px 28px 14px;
+    background: linear-gradient(180deg, rgba(6,13,26,0.98) 70%, transparent);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #header h1 {
+    font-size: 17px; font-weight: 700; color: #fff;
+    letter-spacing: 0.04em; margin-bottom: 3px;
+  }
+  #header p { font-size: 11.5px; color: #7a9cc8; }
+
+  /* Legend */
+  #legend {
+    position: absolute; bottom: 22px; left: 26px;
+    background: rgba(10,20,40,0.88);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 14px 18px;
+    z-index: 10;
+    backdrop-filter: blur(8px);
+  }
+  #legend h3 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #7a9cc8; margin-bottom: 10px; }
+  .leg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11px; color: #c8d8ee; }
+  .leg-circle { border-radius: 50%; flex-shrink: 0; }
+  .leg-line { height: 2px; flex-shrink: 0; border-radius: 2px; }
+
+  /* Tooltip */
+  #tooltip {
+    position: absolute;
+    background: rgba(10,20,40,0.96);
+    border: 1px solid rgba(100,160,255,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #e8f0fe;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 220px;
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  #tooltip strong { color: #64b0ff; font-size: 13.5px; display: block; margin-bottom: 5px; }
+  #tooltip .stat { color: #a0c4ff; margin-top: 3px; }
+
+  /* Cluster badges */
+  #clusters {
+    position: absolute; top: 72px; right: 22px;
+    z-index: 10;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .cluster-badge {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(10,20,40,0.82);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 10.5px; color: #c8d8ee;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .cluster-badge:hover { background: rgba(20,40,80,0.95); }
+  .cluster-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  #counter {
+    position: absolute; bottom: 22px; right: 26px;
+    font-size: 10.5px; color: #3a5a8a;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <svg id="svg"></svg>
+</div>
+
+<div id="header">
+  <h1>Teia de Coocorrência de Palavras-Chave — Modernização do Setor Elétrico</h1>
+  <p>40 artigos científicos (ProKnow-C, Lotes I e II) · Tamanho proporcional à frequência · Espessura da aresta proporcional à coocorrência</p>
+</div>
+
+<div id="clusters">
+  <div style="font-size:10px;color:#3a5a8a;text-align:right;margin-bottom:3px;padding-right:6px;">CLUSTERS TEMÁTICOS</div>
+</div>
+
+<div id="legend">
+  <h3>Legenda</h3>
+  <div class="leg-row"><div class="leg-circle" style="width:22px;height:22px;background:#2e8bc0;opacity:0.85;"></div> Nó central (alta frequência)</div>
+  <div class="leg-row"><div class="leg-circle" style="width:14px;height:14px;background:#2e8bc0;opacity:0.7;"></div> Nó secundário</div>
+  <div class="leg-row"><div class="leg-circle" style="width:9px;height:9px;background:#2e8bc0;opacity:0.55;"></div> Nó periférico</div>
+  <div style="height:6px;"></div>
+  <div class="leg-row"><div class="leg-line" style="width:28px;background:#64b0ff;opacity:0.7;height:3px;"></div> Coocorrência forte</div>
+  <div class="leg-row"><div class="leg-line" style="width:28px;background:#64b0ff;opacity:0.35;height:1.5px;"></div> Coocorrência fraca</div>
+  <div style="height:6px;"></div>
+  <div style="font-size:10px;color:#3a5a8a;">Clique num nó para destacar conexões</div>
+</div>
+
+<div id="tooltip"></div>
+<div id="counter"></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const rawNodes = [
+  {id:"DER",          freq:57, cluster:"core"},
+  {id:"DSO",          freq:40, cluster:"core"},
+  {id:"Flexibility",  freq:35, cluster:"core"},
+  {id:"Smart Grid",   freq:34, cluster:"digital"},
+  {id:"Renewables",   freq:34, cluster:"energy"},
+  {id:"Optimization", freq:34, cluster:"methods"},
+  {id:"Smart Meter",  freq:31, cluster:"digital"},
+  {id:"Forecasting",  freq:31, cluster:"methods"},
+  {id:"TSO-DSO",      freq:29, cluster:"market"},
+  {id:"Demand Response",freq:28,cluster:"market"},
+  {id:"EV",           freq:25, cluster:"energy"},
+  {id:"Aggregator",   freq:25, cluster:"market"},
+  {id:"Storage",      freq:24, cluster:"energy"},
+  {id:"Innovation",   freq:23, cluster:"regulation"},
+  {id:"Congestion Mgmt.",freq:23,cluster:"market"},
+  {id:"BESS",         freq:19, cluster:"energy"},
+  {id:"Decarbonization",freq:18,cluster:"energy"},
+  {id:"Prosumer",     freq:18, cluster:"market"},
+  {id:"Market Design",freq:18, cluster:"regulation"},
+  {id:"Resilience",   freq:16, cluster:"digital"},
+  {id:"VPP",          freq:15, cluster:"market"},
+  {id:"Incentive Reg.",freq:14,cluster:"regulation"},
+];
+
+const rawEdges = [
+  {source:"DSO",target:"Flexibility",weight:1412},
+  {source:"DSO",target:"TSO-DSO",weight:829},
+  {source:"Flexibility",target:"Optimization",weight:781},
+  {source:"Flexibility",target:"TSO-DSO",weight:749},
+  {source:"DSO",target:"Optimization",weight:605},
+  {source:"DER",target:"Flexibility",weight:545},
+  {source:"DER",target:"Optimization",weight:524},
+  {source:"DER",target:"DSO",weight:499},
+  {source:"Flexibility",target:"Prosumer",weight:486},
+  {source:"DER",target:"VPP",weight:480},
+  {source:"Flexibility",target:"Aggregator",weight:420},
+  {source:"Flexibility",target:"Storage",weight:416},
+  {source:"DER",target:"Aggregator",weight:409},
+  {source:"Flexibility",target:"Forecasting",weight:394},
+  {source:"Flexibility",target:"Renewables",weight:387},
+  {source:"Optimization",target:"Forecasting",weight:381},
+  {source:"DER",target:"Renewables",weight:337},
+  {source:"DSO",target:"Forecasting",weight:331},
+  {source:"Flexibility",target:"Demand Response",weight:322},
+  {source:"Flexibility",target:"Market Design",weight:311},
+  {source:"DSO",target:"Aggregator",weight:295},
+  {source:"Flexibility",target:"Smart Grid",weight:289},
+  {source:"Flexibility",target:"Congestion Mgmt.",weight:281},
+  {source:"Renewables",target:"Storage",weight:270},
+  {source:"Aggregator",target:"VPP",weight:262},
+  {source:"Flexibility",target:"VPP",weight:261},
+  {source:"Renewables",target:"VPP",weight:261},
+  {source:"Flexibility",target:"Innovation",weight:253},
+  {source:"Optimization",target:"Aggregator",weight:248},
+  {source:"Renewables",target:"Optimization",weight:245},
+  {source:"DSO",target:"Congestion Mgmt.",weight:242},
+  {source:"DER",target:"Forecasting",weight:239},
+  {source:"DER",target:"Demand Response",weight:225},
+  {source:"DSO",target:"Market Design",weight:219},
+  {source:"DSO",target:"Smart Meter",weight:215},
+  {source:"Optimization",target:"Prosumer",weight:208},
+  {source:"Optimization",target:"Storage",weight:207},
+  {source:"Smart Grid",target:"Renewables",weight:199},
+  {source:"Smart Grid",target:"Innovation",weight:198},
+  {source:"TSO-DSO",target:"Congestion Mgmt.",weight:198},
+  {source:"DER",target:"Smart Grid",weight:194},
+  {source:"DSO",target:"Demand Response",weight:193},
+  {source:"Smart Grid",target:"Optimization",weight:193},
+  {source:"DER",target:"Storage",weight:188},
+  {source:"Renewables",target:"Innovation",weight:188},
+  {source:"DSO",target:"Prosumer",weight:184},
+  {source:"DSO",target:"Renewables",weight:181},
+  {source:"DER",target:"BESS",weight:180},
+  {source:"Flexibility",target:"EV",weight:178},
+  {source:"Optimization",target:"EV",weight:174},
+  {source:"Optimization",target:"Resilience",weight:174},
+  {source:"Optimization",target:"Demand Response",weight:173},
+  {source:"DSO",target:"Smart Grid",weight:171},
+  {source:"Smart Grid",target:"Smart Meter",weight:171},
+  {source:"Optimization",target:"VPP",weight:165},
+  {source:"DER",target:"Innovation",weight:159},
+  {source:"DSO",target:"Incentive Reg.",weight:158},
+  {source:"Smart Grid",target:"Demand Response",weight:156},
+  {source:"DER",target:"EV",weight:155},
+  {source:"DSO",target:"Storage",weight:155},
+  {source:"BESS",target:"Storage",weight:148},
+  {source:"BESS",target:"Renewables",weight:140},
+  {source:"EV",target:"Renewables",weight:138},
+  {source:"Forecasting",target:"Renewables",weight:135},
+  {source:"DER",target:"Prosumer",weight:130},
+  {source:"Market Design",target:"Incentive Reg.",weight:128},
+  {source:"DSO",target:"Resilience",weight:125},
+  {source:"Congestion Mgmt.",target:"Optimization",weight:120},
+  {source:"DER",target:"Resilience",weight:115},
+  {source:"Innovation",target:"Incentive Reg.",weight:112},
+  {source:"Decarbonization",target:"Renewables",weight:110},
+  {source:"Decarbonization",target:"DER",weight:105},
+  {source:"Market Design",target:"VPP",weight:102},
+  {source:"Prosumer",target:"VPP",weight:98},
+];
+
+// ─── CLUSTER CONFIG ──────────────────────────────────────────────────────────
+const clusters = {
+  core:       {label:"Núcleo Central",       color:"#2E86C1"},
+  digital:    {label:"Digitalização & Rede", color:"#00A896"},
+  energy:     {label:"Energia & Armazenamento",color:"#E67E22"},
+  market:     {label:"Mercados & Flexibilidade",color:"#8E44AD"},
+  methods:    {label:"Métodos & Otimização", color:"#27AE60"},
+  regulation: {label:"Regulação & Inovação", color:"#E74C3C"},
+};
+
+const clusterColor = d => clusters[d.cluster]?.color || "#999";
+
+// ─── SETUP ───────────────────────────────────────────────────────────────────
+const svg = d3.select("#svg");
+const W = window.innerWidth, H = window.innerHeight;
+svg.attr("viewBox", `0 0 ${W} ${H}`);
+
+// Scales
+const freqExtent = d3.extent(rawNodes, d => d.freq);
+const rScale = d3.scaleSqrt().domain(freqExtent).range([9, 38]);
+const wExtent = d3.extent(rawEdges, d => d.weight);
+const strokeScale = d3.scaleSqrt().domain(wExtent).range([0.6, 6]);
+const opacityScale = d3.scaleLinear().domain(wExtent).range([0.12, 0.65]);
+
+// Build lookup
+const nodeById = Object.fromEntries(rawNodes.map(n => [n.id, n]));
+
+// ─── DEFS: glow filter ───────────────────────────────────────────────────────
+const defs = svg.append("defs");
+const filter = defs.append("filter").attr("id","glow").attr("x","-50%").attr("y","-50%").attr("width","200%").attr("height","200%");
+filter.append("feGaussianBlur").attr("in","SourceGraphic").attr("stdDeviation","4").attr("result","blur");
+const feMerge = filter.append("feMerge");
+feMerge.append("feMergeNode").attr("in","blur");
+feMerge.append("feMergeNode").attr("in","SourceGraphic");
+
+const glow2 = defs.append("filter").attr("id","glow2").attr("x","-100%").attr("y","-100%").attr("width","300%").attr("height","300%");
+glow2.append("feGaussianBlur").attr("in","SourceGraphic").attr("stdDeviation","10").attr("result","blur");
+const fm2 = glow2.append("feMerge");
+fm2.append("feMergeNode").attr("in","blur");
+fm2.append("feMergeNode").attr("in","SourceGraphic");
+
+// ─── LAYERS ──────────────────────────────────────────────────────────────────
+const gLinks = svg.append("g").attr("class","links-layer");
+const gNodes = svg.append("g").attr("class","nodes-layer");
+
+// ─── FORCE SIMULATION ────────────────────────────────────────────────────────
+const nodes = rawNodes.map(d => ({...d}));
+const links = rawEdges.map(d => ({...d}));
+
+// Initial cluster-based positions
+const cPos = {
+  core:       {x: W*0.5,   y: H*0.48},
+  digital:    {x: W*0.38,  y: H*0.3},
+  energy:     {x: W*0.68,  y: H*0.35},
+  market:     {x: W*0.62,  y: H*0.62},
+  methods:    {x: W*0.36,  y: H*0.62},
+  regulation: {x: W*0.52,  y: H*0.22},
+};
+nodes.forEach(n => {
+  const cp = cPos[n.cluster] || {x:W/2, y:H/2};
+  n.x = cp.x + (Math.random()-0.5)*120;
+  n.y = cp.y + (Math.random()-0.5)*120;
+});
+
+const sim = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).id(d=>d.id)
+    .distance(d => {
+      const w = d.weight;
+      if (w > 800) return 90;
+      if (w > 400) return 130;
+      if (w > 150) return 175;
+      return 220;
+    })
+    .strength(d => d.weight > 400 ? 0.7 : 0.35)
+  )
+  .force("charge", d3.forceManyBody().strength(d => -rScale(d.freq)*28).distanceMax(400))
+  .force("center", d3.forceCenter(W*0.5, H*0.5))
+  .force("collision", d3.forceCollide().radius(d => rScale(d.freq) + 18))
+  .force("x", d3.forceX(d => cPos[d.cluster]?.x || W/2).strength(0.06))
+  .force("y", d3.forceY(d => cPos[d.cluster]?.y || H/2).strength(0.06))
+  .alphaDecay(0.012);
+
+// ─── DRAW LINKS ──────────────────────────────────────────────────────────────
+const linkSel = gLinks.selectAll("line.link")
+  .data(links).join("line")
+  .attr("class","link")
+  .attr("stroke", d => {
+    const c1 = clusterColor(nodeById[typeof d.source==="object"?d.source.id:d.source]);
+    const c2 = clusterColor(nodeById[typeof d.target==="object"?d.target.id:d.target]);
+    return d3.interpolateRgb(c1, c2)(0.5);
+  })
+  .attr("stroke-width", d => strokeScale(d.weight))
+  .attr("stroke-opacity", d => opacityScale(d.weight));
+
+// ─── DRAW NODES ──────────────────────────────────────────────────────────────
+const nodeSel = gNodes.selectAll("g.node")
+  .data(nodes).join("g")
+  .attr("class","node")
+  .call(d3.drag()
+    .on("start", (evt, d) => { if (!evt.active) sim.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
+    .on("drag",  (evt, d) => { d.fx=evt.x; d.fy=evt.y; })
+    .on("end",   (evt, d) => { if (!evt.active) sim.alphaTarget(0); d.fx=null; d.fy=null; })
+  );
+
+// Glow ring for top nodes
+nodeSel.filter(d => d.freq >= 30).append("circle")
+  .attr("r", d => rScale(d.freq) + 8)
+  .attr("fill", d => clusterColor(d))
+  .attr("opacity", 0.12)
+  .attr("filter","url(#glow)");
+
+// Main circle
+nodeSel.append("circle")
+  .attr("r", d => rScale(d.freq))
+  .attr("fill", d => {
+    const c = clusterColor(d);
+    return d3.color(c).brighter(d.freq >= 30 ? 0.3 : 0);
+  })
+  .attr("stroke", d => d3.color(clusterColor(d)).brighter(1.2))
+  .attr("stroke-width", 1.5)
+  .attr("filter", d => d.freq >= 30 ? "url(#glow)" : null);
+
+// Label
+nodeSel.append("text")
+  .attr("dy", d => rScale(d.freq) + 13)
+  .attr("text-anchor","middle")
+  .attr("font-size", d => {
+    if (d.freq >= 40) return "13.5px";
+    if (d.freq >= 25) return "11.5px";
+    return "10px";
+  })
+  .attr("fill", d => {
+    const c = d3.color(clusterColor(d));
+    return c.brighter(1.8).formatHex();
+  })
+  .text(d => d.id);
+
+// ─── TICK ────────────────────────────────────────────────────────────────────
+sim.on("tick", () => {
+  linkSel
+    .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+  nodeSel.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+// ─── INTERACTION ─────────────────────────────────────────────────────────────
+const tooltip = d3.select("#tooltip");
+let selectedNode = null;
+
+function getNeighbors(nodeId) {
+  const neighbors = new Set([nodeId]);
+  const connectedEdges = links.filter(l => {
+    const s = typeof l.source==="object"?l.source.id:l.source;
+    const t = typeof l.target==="object"?l.target.id:l.target;
+    if (s===nodeId){neighbors.add(t);return true;}
+    if (t===nodeId){neighbors.add(s);return true;}
+    return false;
+  });
+  return {neighbors, connectedEdges};
+}
+
+nodeSel.on("mouseover", function(evt, d) {
+  if (selectedNode) return;
+  const {neighbors} = getNeighbors(d.id);
+  nodeSel.classed("faded", nd => !neighbors.has(nd.id));
+  linkSel
+    .classed("highlighted", l => {
+      const s=typeof l.source==="object"?l.source.id:l.source;
+      const t=typeof l.target==="object"?l.target.id:l.target;
+      return s===d.id||t===d.id;
+    })
+    .classed("faded", l => {
+      const s=typeof l.source==="object"?l.source.id:l.source;
+      const t=typeof l.target==="object"?l.target.id:l.target;
+      return s!==d.id&&t!==d.id;
+    });
+
+  const connLinks = links.filter(l=>{
+    const s=typeof l.source==="object"?l.source.id:l.source;
+    const t=typeof l.target==="object"?l.target.id:l.target;
+    return s===d.id||t===d.id;
+  }).sort((a,b)=>b.weight-a.weight);
+  const topConn = connLinks.slice(0,4).map(l=>{
+    const s=typeof l.source==="object"?l.source.id:l.source;
+    const t=typeof l.target==="object"?l.target.id:l.target;
+    const other = s===d.id?t:s;
+    return `${other} (${l.weight})`;
+  }).join("<br>");
+
+  tooltip.style("opacity",1).html(`
+    <strong>${d.id}</strong>
+    <div class="stat">Frequência: ${d.freq} artigos</div>
+    <div class="stat">Cluster: ${clusters[d.cluster]?.label}</div>
+    <div style="margin-top:7px;font-size:11px;color:#7a9cc8">Principais coocorrências:</div>
+    <div style="margin-top:3px;font-size:11px;color:#c8d8ee;line-height:1.7">${topConn}</div>
+  `);
+})
+.on("mousemove", evt => {
+  tooltip
+    .style("left", Math.min(evt.pageX+16, window.innerWidth-240)+"px")
+    .style("top",  Math.min(evt.pageY-10, window.innerHeight-160)+"px");
+})
+.on("mouseout", function(evt, d) {
+  if (selectedNode) return;
+  nodeSel.classed("faded", false);
+  linkSel.classed("highlighted", false).classed("faded", false);
+  tooltip.style("opacity", 0);
+})
+.on("click", function(evt, d) {
+  evt.stopPropagation();
+  if (selectedNode === d.id) {
+    selectedNode = null;
+    nodeSel.classed("faded", false);
+    linkSel.classed("highlighted", false).classed("faded", false);
+    tooltip.style("opacity", 0);
+    return;
+  }
+  selectedNode = d.id;
+  const {neighbors} = getNeighbors(d.id);
+  nodeSel.classed("faded", nd => !neighbors.has(nd.id));
+  linkSel
+    .classed("highlighted", l => {
+      const s=typeof l.source==="object"?l.source.id:l.source;
+      const t=typeof l.target==="object"?l.target.id:l.target;
+      return s===d.id||t===d.id;
+    })
+    .classed("faded", l => {
+      const s=typeof l.source==="object"?l.source.id:l.source;
+      const t=typeof l.target==="object"?l.target.id:l.target;
+      return s!==d.id&&t!==d.id;
+    });
+});
+
+svg.on("click", () => {
+  selectedNode = null;
+  nodeSel.classed("faded", false);
+  linkSel.classed("highlighted", false).classed("faded", false);
+  tooltip.style("opacity", 0);
+});
+
+// ─── CLUSTER BADGES ──────────────────────────────────────────────────────────
+const clusterDiv = document.getElementById("clusters");
+Object.entries(clusters).forEach(([key, cfg]) => {
+  const badge = document.createElement("div");
+  badge.className = "cluster-badge";
+  badge.innerHTML = `<div class="cluster-dot" style="background:${cfg.color}"></div>${cfg.label}`;
+  badge.onclick = () => {
+    if (selectedNode) return;
+    nodeSel.classed("faded", d => d.cluster !== key);
+    linkSel.classed("faded", l => {
+      const sn = typeof l.source==="object"?l.source:nodeById[l.source];
+      const tn = typeof l.target==="object"?l.target:nodeById[l.target];
+      return sn.cluster !== key && tn.cluster !== key;
+    });
+  };
+  clusterDiv.appendChild(badge);
+});
+
+// Click svg to clear cluster filter too
+svg.on("click", () => {
+  selectedNode = null;
+  nodeSel.classed("faded", false);
+  linkSel.classed("highlighted", false).classed("faded", false);
+  tooltip.style("opacity", 0);
+});
+
+// ─── COUNTER ─────────────────────────────────────────────────────────────────
+document.getElementById("counter").textContent =
+  `${rawNodes.length} nós · ${rawEdges.length} arestas · 40 artigos`;
+
+// ─── ZOOM ─────────────────────────────────────────────────────────────────────
+const zoom = d3.zoom().scaleExtent([0.4, 4]).on("zoom", evt => {
+  gLinks.attr("transform", evt.transform);
+  gNodes.attr("transform", evt.transform);
+});
+svg.call(zoom);
+
+// ─── BACKGROUND PARTICLES ────────────────────────────────────────────────────
+const bgLayer = svg.insert("g", ":first-child").attr("class","bg-layer");
+for (let i=0; i<60; i++){
+  bgLayer.append("circle")
+    .attr("cx", Math.random()*W).attr("cy", Math.random()*H)
+    .attr("r", Math.random()*1.5+0.3)
+    .attr("fill","#3a5a8a").attr("opacity", Math.random()*0.4+0.05);
+}
+</script>
+</body>
+</html>
