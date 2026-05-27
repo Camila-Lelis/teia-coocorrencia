@@ -2,536 +2,385 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Teia de Coocorrência – Modernização do Setor Elétrico</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #060d1a;
-    font-family: 'Segoe UI', sans-serif;
-    color: #e8f0fe;
-    overflow: hidden;
-    width: 100vw; height: 100vh;
-  }
-  #canvas { width: 100%; height: 100%; }
-  svg { width: 100%; height: 100%; }
-
-  .link { stroke-opacity: 0.45; pointer-events: none; }
-  .link.highlighted { stroke-opacity: 0.85; }
-  .link.faded { stroke-opacity: 0.05; }
-
-  .node circle {
-    cursor: pointer;
-    stroke-width: 1.5;
-    transition: stroke-width 0.2s;
-  }
-  .node circle:hover { stroke-width: 3; }
-  .node.faded circle { opacity: 0.12; }
-  .node.faded text { opacity: 0.06; }
-
-  .node text {
-    pointer-events: none;
-    font-weight: 700;
-    paint-order: stroke;
-    stroke: #060d1a;
-    stroke-width: 3px;
-    stroke-linejoin: round;
-  }
-
-  /* Header */
-  #header {
-    position: absolute; top: 0; left: 0; right: 0;
-    padding: 18px 28px 14px;
-    background: linear-gradient(180deg, rgba(6,13,26,0.98) 70%, transparent);
-    pointer-events: none;
-    z-index: 10;
-  }
-  #header h1 {
-    font-size: 17px; font-weight: 700; color: #fff;
-    letter-spacing: 0.04em; margin-bottom: 3px;
-  }
-  #header p { font-size: 11.5px; color: #7a9cc8; }
-
-  /* Legend */
-  #legend {
-    position: absolute; bottom: 22px; left: 26px;
-    background: rgba(10,20,40,0.88);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 10px;
-    padding: 14px 18px;
-    z-index: 10;
-    backdrop-filter: blur(8px);
-  }
-  #legend h3 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #7a9cc8; margin-bottom: 10px; }
-  .leg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11px; color: #c8d8ee; }
-  .leg-circle { border-radius: 50%; flex-shrink: 0; }
-  .leg-line { height: 2px; flex-shrink: 0; border-radius: 2px; }
-
-  /* Tooltip */
-  #tooltip {
-    position: absolute;
-    background: rgba(10,20,40,0.96);
-    border: 1px solid rgba(100,160,255,0.3);
-    border-radius: 10px;
-    padding: 12px 16px;
-    font-size: 12px;
-    color: #e8f0fe;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s;
-    max-width: 220px;
-    backdrop-filter: blur(12px);
-    z-index: 100;
-  }
-  #tooltip strong { color: #64b0ff; font-size: 13.5px; display: block; margin-bottom: 5px; }
-  #tooltip .stat { color: #a0c4ff; margin-top: 3px; }
-
-  /* Cluster badges */
-  #clusters {
-    position: absolute; top: 72px; right: 22px;
-    z-index: 10;
-    display: flex; flex-direction: column; gap: 5px;
-  }
-  .cluster-badge {
-    display: flex; align-items: center; gap: 7px;
-    background: rgba(10,20,40,0.82);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 20px;
-    padding: 5px 12px;
-    font-size: 10.5px; color: #c8d8ee;
-    backdrop-filter: blur(6px);
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .cluster-badge:hover { background: rgba(20,40,80,0.95); }
-  .cluster-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-  #counter {
-    position: absolute; bottom: 22px; right: 26px;
-    font-size: 10.5px; color: #3a5a8a;
-    z-index: 10;
-  }
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#07111F;font-family:'Segoe UI',sans-serif;color:#e8f0fe;width:100%;height:100vh;overflow:hidden;}
+#app{width:100%;height:100vh;display:flex;flex-direction:column;}
+#tabs{display:flex;gap:0;flex-shrink:0;background:#0a1828;border-bottom:2px solid #1a3050;}
+.tab{padding:11px 30px;font-size:11.5px;font-weight:700;cursor:pointer;letter-spacing:.06em;color:#4a7aaa;border-bottom:3px solid transparent;transition:all .2s;text-transform:uppercase;}
+.tab.act-s{color:#00A896;border-bottom-color:#00A896;background:#061520;}
+.tab.act-c{color:#F4821F;border-bottom-color:#F4821F;background:#180c02;}
+.tab:hover{color:#fff;}
+#badge{margin-left:auto;padding:0 18px;font-size:10px;color:#1e3a5a;align-self:center;flex-shrink:0;}
+#panels{flex:1;position:relative;overflow:hidden;}
+.panel{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;}
+.panel.vis{pointer-events:all;opacity:1;}
+svg{width:100%;height:100%;}
+.link{stroke-opacity:.36;transition:stroke-opacity .15s;}
+.link.hi{stroke-opacity:.88;}
+.link.dm{stroke-opacity:.04;}
+.ng{cursor:pointer;}
+.ng.dm circle{opacity:.1;}
+.ng.dm text{opacity:.06;}
+.nlbl{font-weight:700;paint-order:stroke;stroke:#07111F;stroke-width:3px;stroke-linejoin:round;pointer-events:none;}
+.atag{font-weight:800;font-size:8px;paint-order:stroke;stroke:#07111F;stroke-width:2px;pointer-events:none;}
+.legend-box{position:absolute;bottom:14px;left:16px;background:rgba(6,14,28,.9);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 16px;font-size:10px;line-height:1.9;backdrop-filter:blur(8px);z-index:20;}
+.legend-box h4{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:#2a5070;margin-bottom:8px;}
+.lr{display:flex;align-items:center;gap:8px;color:#7a9cc8;}
+.ld{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+.ll{height:2px;width:22px;border-radius:2px;flex-shrink:0;}
+#tt{position:fixed;background:rgba(4,10,22,.97);border:1px solid rgba(100,180,255,.22);border-radius:10px;padding:12px 15px;font-size:11.5px;pointer-events:none;opacity:0;transition:opacity .15s;max-width:270px;backdrop-filter:blur(12px);z-index:200;}
+#tt strong{font-size:13px;display:block;margin-bottom:4px;}
+.ct{position:absolute;top:10px;left:16px;z-index:10;pointer-events:none;}
+.ct h2{font-size:14px;font-weight:700;color:#fff;letter-spacing:.03em;}
+.ct p{font-size:10px;color:#2a5070;margin-top:2px;}
+.ic{position:absolute;bottom:14px;right:16px;font-size:9.5px;color:#1a3050;z-index:10;}
 </style>
 </head>
 <body>
-<div id="canvas">
-  <svg id="svg"></svg>
+<div id="app">
+  <div id="tabs">
+    <div class="tab act-s" id="ts" onclick="sw('s')">⚡ EIXO SETORIAL — Dimensões Regulatórias & Propostas ANEEL</div>
+    <div class="tab" id="tc" onclick="sw('c')">🔬 EIXO CIENTÍFICO — Literatura & Recomendações (40 Artigos)</div>
+    <div id="badge">Hover · Clique · Arrastar · Scroll/Pinch para zoom</div>
+  </div>
+  <div id="panels">
+    <div class="panel vis" id="ps"></div>
+    <div class="panel" id="pc"></div>
+  </div>
 </div>
-
-<div id="header">
-  <h1>Teia de Coocorrência de Palavras-Chave — Modernização do Setor Elétrico</h1>
-  <p>40 artigos científicos (ProKnow-C, Lotes I e II) · Tamanho proporcional à frequência · Espessura da aresta proporcional à coocorrência</p>
-</div>
-
-<div id="clusters">
-  <div style="font-size:10px;color:#3a5a8a;text-align:right;margin-bottom:3px;padding-right:6px;">CLUSTERS TEMÁTICOS</div>
-</div>
-
-<div id="legend">
-  <h3>Legenda</h3>
-  <div class="leg-row"><div class="leg-circle" style="width:22px;height:22px;background:#2e8bc0;opacity:0.85;"></div> Nó central (alta frequência)</div>
-  <div class="leg-row"><div class="leg-circle" style="width:14px;height:14px;background:#2e8bc0;opacity:0.7;"></div> Nó secundário</div>
-  <div class="leg-row"><div class="leg-circle" style="width:9px;height:9px;background:#2e8bc0;opacity:0.55;"></div> Nó periférico</div>
-  <div style="height:6px;"></div>
-  <div class="leg-row"><div class="leg-line" style="width:28px;background:#64b0ff;opacity:0.7;height:3px;"></div> Coocorrência forte</div>
-  <div class="leg-row"><div class="leg-line" style="width:28px;background:#64b0ff;opacity:0.35;height:1.5px;"></div> Coocorrência fraca</div>
-  <div style="height:6px;"></div>
-  <div style="font-size:10px;color:#3a5a8a;">Clique num nó para destacar conexões</div>
-</div>
-
-<div id="tooltip"></div>
-<div id="counter"></div>
-
+<div id="tt"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
-// ─── DATA ────────────────────────────────────────────────────────────────────
-const rawNodes = [
-  {id:"DER",          freq:57, cluster:"core"},
-  {id:"DSO",          freq:40, cluster:"core"},
-  {id:"Flexibility",  freq:35, cluster:"core"},
-  {id:"Smart Grid",   freq:34, cluster:"digital"},
-  {id:"Renewables",   freq:34, cluster:"energy"},
-  {id:"Optimization", freq:34, cluster:"methods"},
-  {id:"Smart Meter",  freq:31, cluster:"digital"},
-  {id:"Forecasting",  freq:31, cluster:"methods"},
-  {id:"TSO-DSO",      freq:29, cluster:"market"},
-  {id:"Demand Response",freq:28,cluster:"market"},
-  {id:"EV",           freq:25, cluster:"energy"},
-  {id:"Aggregator",   freq:25, cluster:"market"},
-  {id:"Storage",      freq:24, cluster:"energy"},
-  {id:"Innovation",   freq:23, cluster:"regulation"},
-  {id:"Congestion Mgmt.",freq:23,cluster:"market"},
-  {id:"BESS",         freq:19, cluster:"energy"},
-  {id:"Decarbonization",freq:18,cluster:"energy"},
-  {id:"Prosumer",     freq:18, cluster:"market"},
-  {id:"Market Design",freq:18, cluster:"regulation"},
-  {id:"Resilience",   freq:16, cluster:"digital"},
-  {id:"VPP",          freq:15, cluster:"market"},
-  {id:"Incentive Reg.",freq:14,cluster:"regulation"},
-];
+var _sel={s:null,c:null};
+var tt=document.getElementById('tt');
 
-const rawEdges = [
-  {source:"DSO",target:"Flexibility",weight:1412},
-  {source:"DSO",target:"TSO-DSO",weight:829},
-  {source:"Flexibility",target:"Optimization",weight:781},
-  {source:"Flexibility",target:"TSO-DSO",weight:749},
-  {source:"DSO",target:"Optimization",weight:605},
-  {source:"DER",target:"Flexibility",weight:545},
-  {source:"DER",target:"Optimization",weight:524},
-  {source:"DER",target:"DSO",weight:499},
-  {source:"Flexibility",target:"Prosumer",weight:486},
-  {source:"DER",target:"VPP",weight:480},
-  {source:"Flexibility",target:"Aggregator",weight:420},
-  {source:"Flexibility",target:"Storage",weight:416},
-  {source:"DER",target:"Aggregator",weight:409},
-  {source:"Flexibility",target:"Forecasting",weight:394},
-  {source:"Flexibility",target:"Renewables",weight:387},
-  {source:"Optimization",target:"Forecasting",weight:381},
-  {source:"DER",target:"Renewables",weight:337},
-  {source:"DSO",target:"Forecasting",weight:331},
-  {source:"Flexibility",target:"Demand Response",weight:322},
-  {source:"Flexibility",target:"Market Design",weight:311},
-  {source:"DSO",target:"Aggregator",weight:295},
-  {source:"Flexibility",target:"Smart Grid",weight:289},
-  {source:"Flexibility",target:"Congestion Mgmt.",weight:281},
-  {source:"Renewables",target:"Storage",weight:270},
-  {source:"Aggregator",target:"VPP",weight:262},
-  {source:"Flexibility",target:"VPP",weight:261},
-  {source:"Renewables",target:"VPP",weight:261},
-  {source:"Flexibility",target:"Innovation",weight:253},
-  {source:"Optimization",target:"Aggregator",weight:248},
-  {source:"Renewables",target:"Optimization",weight:245},
-  {source:"DSO",target:"Congestion Mgmt.",weight:242},
-  {source:"DER",target:"Forecasting",weight:239},
-  {source:"DER",target:"Demand Response",weight:225},
-  {source:"DSO",target:"Market Design",weight:219},
-  {source:"DSO",target:"Smart Meter",weight:215},
-  {source:"Optimization",target:"Prosumer",weight:208},
-  {source:"Optimization",target:"Storage",weight:207},
-  {source:"Smart Grid",target:"Renewables",weight:199},
-  {source:"Smart Grid",target:"Innovation",weight:198},
-  {source:"TSO-DSO",target:"Congestion Mgmt.",weight:198},
-  {source:"DER",target:"Smart Grid",weight:194},
-  {source:"DSO",target:"Demand Response",weight:193},
-  {source:"Smart Grid",target:"Optimization",weight:193},
-  {source:"DER",target:"Storage",weight:188},
-  {source:"Renewables",target:"Innovation",weight:188},
-  {source:"DSO",target:"Prosumer",weight:184},
-  {source:"DSO",target:"Renewables",weight:181},
-  {source:"DER",target:"BESS",weight:180},
-  {source:"Flexibility",target:"EV",weight:178},
-  {source:"Optimization",target:"EV",weight:174},
-  {source:"Optimization",target:"Resilience",weight:174},
-  {source:"Optimization",target:"Demand Response",weight:173},
-  {source:"DSO",target:"Smart Grid",weight:171},
-  {source:"Smart Grid",target:"Smart Meter",weight:171},
-  {source:"Optimization",target:"VPP",weight:165},
-  {source:"DER",target:"Innovation",weight:159},
-  {source:"DSO",target:"Incentive Reg.",weight:158},
-  {source:"Smart Grid",target:"Demand Response",weight:156},
-  {source:"DER",target:"EV",weight:155},
-  {source:"DSO",target:"Storage",weight:155},
-  {source:"BESS",target:"Storage",weight:148},
-  {source:"BESS",target:"Renewables",weight:140},
-  {source:"EV",target:"Renewables",weight:138},
-  {source:"Forecasting",target:"Renewables",weight:135},
-  {source:"DER",target:"Prosumer",weight:130},
-  {source:"Market Design",target:"Incentive Reg.",weight:128},
-  {source:"DSO",target:"Resilience",weight:125},
-  {source:"Congestion Mgmt.",target:"Optimization",weight:120},
-  {source:"DER",target:"Resilience",weight:115},
-  {source:"Innovation",target:"Incentive Reg.",weight:112},
-  {source:"Decarbonization",target:"Renewables",weight:110},
-  {source:"Decarbonization",target:"DER",weight:105},
-  {source:"Market Design",target:"VPP",weight:102},
-  {source:"Prosumer",target:"VPP",weight:98},
-];
-
-// ─── CLUSTER CONFIG ──────────────────────────────────────────────────────────
-const clusters = {
-  core:       {label:"Núcleo Central",       color:"#2E86C1"},
-  digital:    {label:"Digitalização & Rede", color:"#00A896"},
-  energy:     {label:"Energia & Armazenamento",color:"#E67E22"},
-  market:     {label:"Mercados & Flexibilidade",color:"#8E44AD"},
-  methods:    {label:"Métodos & Otimização", color:"#27AE60"},
-  regulation: {label:"Regulação & Inovação", color:"#E74C3C"},
-};
-
-const clusterColor = d => clusters[d.cluster]?.color || "#999";
-
-// ─── SETUP ───────────────────────────────────────────────────────────────────
-const svg = d3.select("#svg");
-const W = window.innerWidth, H = window.innerHeight;
-svg.attr("viewBox", `0 0 ${W} ${H}`);
-
-// Scales
-const freqExtent = d3.extent(rawNodes, d => d.freq);
-const rScale = d3.scaleSqrt().domain(freqExtent).range([9, 38]);
-const wExtent = d3.extent(rawEdges, d => d.weight);
-const strokeScale = d3.scaleSqrt().domain(wExtent).range([0.6, 6]);
-const opacityScale = d3.scaleLinear().domain(wExtent).range([0.12, 0.65]);
-
-// Build lookup
-const nodeById = Object.fromEntries(rawNodes.map(n => [n.id, n]));
-
-// ─── DEFS: glow filter ───────────────────────────────────────────────────────
-const defs = svg.append("defs");
-const filter = defs.append("filter").attr("id","glow").attr("x","-50%").attr("y","-50%").attr("width","200%").attr("height","200%");
-filter.append("feGaussianBlur").attr("in","SourceGraphic").attr("stdDeviation","4").attr("result","blur");
-const feMerge = filter.append("feMerge");
-feMerge.append("feMergeNode").attr("in","blur");
-feMerge.append("feMergeNode").attr("in","SourceGraphic");
-
-const glow2 = defs.append("filter").attr("id","glow2").attr("x","-100%").attr("y","-100%").attr("width","300%").attr("height","300%");
-glow2.append("feGaussianBlur").attr("in","SourceGraphic").attr("stdDeviation","10").attr("result","blur");
-const fm2 = glow2.append("feMerge");
-fm2.append("feMergeNode").attr("in","blur");
-fm2.append("feMergeNode").attr("in","SourceGraphic");
-
-// ─── LAYERS ──────────────────────────────────────────────────────────────────
-const gLinks = svg.append("g").attr("class","links-layer");
-const gNodes = svg.append("g").attr("class","nodes-layer");
-
-// ─── FORCE SIMULATION ────────────────────────────────────────────────────────
-const nodes = rawNodes.map(d => ({...d}));
-const links = rawEdges.map(d => ({...d}));
-
-// Initial cluster-based positions
-const cPos = {
-  core:       {x: W*0.5,   y: H*0.48},
-  digital:    {x: W*0.38,  y: H*0.3},
-  energy:     {x: W*0.68,  y: H*0.35},
-  market:     {x: W*0.62,  y: H*0.62},
-  methods:    {x: W*0.36,  y: H*0.62},
-  regulation: {x: W*0.52,  y: H*0.22},
-};
-nodes.forEach(n => {
-  const cp = cPos[n.cluster] || {x:W/2, y:H/2};
-  n.x = cp.x + (Math.random()-0.5)*120;
-  n.y = cp.y + (Math.random()-0.5)*120;
-});
-
-const sim = d3.forceSimulation(nodes)
-  .force("link", d3.forceLink(links).id(d=>d.id)
-    .distance(d => {
-      const w = d.weight;
-      if (w > 800) return 90;
-      if (w > 400) return 130;
-      if (w > 150) return 175;
-      return 220;
-    })
-    .strength(d => d.weight > 400 ? 0.7 : 0.35)
-  )
-  .force("charge", d3.forceManyBody().strength(d => -rScale(d.freq)*28).distanceMax(400))
-  .force("center", d3.forceCenter(W*0.5, H*0.5))
-  .force("collision", d3.forceCollide().radius(d => rScale(d.freq) + 18))
-  .force("x", d3.forceX(d => cPos[d.cluster]?.x || W/2).strength(0.06))
-  .force("y", d3.forceY(d => cPos[d.cluster]?.y || H/2).strength(0.06))
-  .alphaDecay(0.012);
-
-// ─── DRAW LINKS ──────────────────────────────────────────────────────────────
-const linkSel = gLinks.selectAll("line.link")
-  .data(links).join("line")
-  .attr("class","link")
-  .attr("stroke", d => {
-    const c1 = clusterColor(nodeById[typeof d.source==="object"?d.source.id:d.source]);
-    const c2 = clusterColor(nodeById[typeof d.target==="object"?d.target.id:d.target]);
-    return d3.interpolateRgb(c1, c2)(0.5);
-  })
-  .attr("stroke-width", d => strokeScale(d.weight))
-  .attr("stroke-opacity", d => opacityScale(d.weight));
-
-// ─── DRAW NODES ──────────────────────────────────────────────────────────────
-const nodeSel = gNodes.selectAll("g.node")
-  .data(nodes).join("g")
-  .attr("class","node")
-  .call(d3.drag()
-    .on("start", (evt, d) => { if (!evt.active) sim.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
-    .on("drag",  (evt, d) => { d.fx=evt.x; d.fy=evt.y; })
-    .on("end",   (evt, d) => { if (!evt.active) sim.alphaTarget(0); d.fx=null; d.fy=null; })
-  );
-
-// Glow ring for top nodes
-nodeSel.filter(d => d.freq >= 30).append("circle")
-  .attr("r", d => rScale(d.freq) + 8)
-  .attr("fill", d => clusterColor(d))
-  .attr("opacity", 0.12)
-  .attr("filter","url(#glow)");
-
-// Main circle
-nodeSel.append("circle")
-  .attr("r", d => rScale(d.freq))
-  .attr("fill", d => {
-    const c = clusterColor(d);
-    return d3.color(c).brighter(d.freq >= 30 ? 0.3 : 0);
-  })
-  .attr("stroke", d => d3.color(clusterColor(d)).brighter(1.2))
-  .attr("stroke-width", 1.5)
-  .attr("filter", d => d.freq >= 30 ? "url(#glow)" : null);
-
-// Label
-nodeSel.append("text")
-  .attr("dy", d => rScale(d.freq) + 13)
-  .attr("text-anchor","middle")
-  .attr("font-size", d => {
-    if (d.freq >= 40) return "13.5px";
-    if (d.freq >= 25) return "11.5px";
-    return "10px";
-  })
-  .attr("fill", d => {
-    const c = d3.color(clusterColor(d));
-    return c.brighter(1.8).formatHex();
-  })
-  .text(d => d.id);
-
-// ─── TICK ────────────────────────────────────────────────────────────────────
-sim.on("tick", () => {
-  linkSel
-    .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
-    .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
-  nodeSel.attr("transform", d => `translate(${d.x},${d.y})`);
-});
-
-// ─── INTERACTION ─────────────────────────────────────────────────────────────
-const tooltip = d3.select("#tooltip");
-let selectedNode = null;
-
-function getNeighbors(nodeId) {
-  const neighbors = new Set([nodeId]);
-  const connectedEdges = links.filter(l => {
-    const s = typeof l.source==="object"?l.source.id:l.source;
-    const t = typeof l.target==="object"?l.target.id:l.target;
-    if (s===nodeId){neighbors.add(t);return true;}
-    if (t===nodeId){neighbors.add(s);return true;}
-    return false;
+function sw(t){
+  ['s','c'].forEach(function(k){
+    document.getElementById('t'+k).className='tab'+(k===t?' act-'+( t==='s'?'s':'c'):'');
+    document.getElementById('p'+k).className='panel'+(k===t?' vis':'');
   });
-  return {neighbors, connectedEdges};
 }
 
-nodeSel.on("mouseover", function(evt, d) {
-  if (selectedNode) return;
-  const {neighbors} = getNeighbors(d.id);
-  nodeSel.classed("faded", nd => !neighbors.has(nd.id));
-  linkSel
-    .classed("highlighted", l => {
-      const s=typeof l.source==="object"?l.source.id:l.source;
-      const t=typeof l.target==="object"?l.target.id:l.target;
-      return s===d.id||t===d.id;
+function showTT(e,html,col){tt.innerHTML=html;tt.style.borderColor=col+'44';tt.style.opacity=1;mvTT(e);}
+function mvTT(e){tt.style.left=Math.min(e.clientX+18,window.innerWidth-285)+'px';tt.style.top=Math.min(e.clientY-10,window.innerHeight-200)+'px';}
+function hideTT(){tt.style.opacity=0;}
+
+function build(cid,nodes,edges,clusters,title,sub,info){
+  var cont=document.getElementById(cid);
+  var W=cont.clientWidth||window.innerWidth;
+  var H=cont.clientHeight||(window.innerHeight-44);
+
+  var svg=d3.select(cont).append('svg').attr('viewBox','0 0 '+W+' '+H);
+
+  // bg dots
+  var bgG=svg.append('g');
+  for(var i=0;i<55;i++) bgG.append('circle').attr('cx',Math.random()*W).attr('cy',Math.random()*H).attr('r',Math.random()*1.3+.3).attr('fill','#1a3a5c').attr('opacity',Math.random()*.3+.05);
+
+  // defs
+  var defs=svg.append('defs');
+  var fl=defs.append('filter').attr('id','gl'+cid).attr('x','-60%').attr('y','-60%').attr('width','220%').attr('height','220%');
+  fl.append('feGaussianBlur').attr('in','SourceGraphic').attr('stdDeviation','5').attr('result','b');
+  var fm=fl.append('feMerge');fm.append('feMergeNode').attr('in','b');fm.append('feMergeNode').attr('in','SourceGraphic');
+
+  var freqEx=d3.extent(nodes,function(d){return d.f;});
+  var rSc=d3.scaleSqrt().domain(freqEx).range([9,42]);
+  var wEx=d3.extent(edges,function(d){return d.w;});
+  var stSc=d3.scaleSqrt().domain(wEx).range([.8,7]);
+  var opSc=d3.scaleLinear().domain(wEx).range([.11,.66]);
+
+  var cp={};
+  Object.keys(clusters).forEach(function(k){cp[k]={x:W*clusters[k].px,y:H*clusters[k].py};});
+
+  var sn=nodes.map(function(d){return Object.assign({},d,{x:(cp[d.cl]?cp[d.cl].x:W/2)+(Math.random()-.5)*110,y:(cp[d.cl]?cp[d.cl].y:H/2)+(Math.random()-.5)*110});});
+  var nById={};sn.forEach(function(n){nById[n.id]=n;});
+  var se=edges.map(function(e){return Object.assign({},e);});
+
+  var sim=d3.forceSimulation(sn)
+    .force('link',d3.forceLink(se).id(function(d){return d.id;})
+      .distance(function(d){return d.w>600?82:d.w>300?120:d.w>100?162:208;})
+      .strength(function(d){return d.w>300?.68:.38;}))
+    .force('charge',d3.forceManyBody().strength(function(d){return -rSc(d.f)*30;}).distanceMax(360))
+    .force('center',d3.forceCenter(W*.5,H*.5))
+    .force('col',d3.forceCollide().radius(function(d){return rSc(d.f)+20;}))
+    .force('cx',d3.forceX(function(d){return cp[d.cl]?cp[d.cl].x:W/2;}).strength(.072))
+    .force('cy',d3.forceY(function(d){return cp[d.cl]?cp[d.cl].y:H/2;}).strength(.072))
+    .alphaDecay(.013);
+
+  var hullG=svg.append('g');
+  var linkG=svg.append('g');
+  var nodeG=svg.append('g');
+
+  var lSel=linkG.selectAll('line').data(se).join('line').attr('class','link')
+    .attr('stroke',function(d){
+      var sk=nById[typeof d.source==='object'?d.source.id:d.source];
+      var tk=nById[typeof d.target==='object'?d.target.id:d.target];
+      return d3.interpolateRgb(clusters[sk&&sk.cl]?clusters[sk.cl].color:'#555',clusters[tk&&tk.cl]?clusters[tk.cl].color:'#555')(.5);
     })
-    .classed("faded", l => {
-      const s=typeof l.source==="object"?l.source.id:l.source;
-      const t=typeof l.target==="object"?l.target.id:l.target;
-      return s!==d.id&&t!==d.id;
+    .attr('stroke-width',function(d){return stSc(d.w);})
+    .attr('stroke-opacity',function(d){return opSc(d.w);});
+
+  var gSel=nodeG.selectAll('g.ng').data(sn).join('g').attr('class','ng');
+
+  gSel.filter(function(d){return d.f>=7;}).append('circle')
+    .attr('r',function(d){return rSc(d.f)+10;})
+    .attr('fill',function(d){return clusters[d.cl]?clusters[d.cl].color:'#555';})
+    .attr('opacity',.1).attr('filter','url(#gl'+cid+')');
+
+  gSel.append('circle')
+    .attr('r',function(d){return rSc(d.f);})
+    .attr('fill',function(d){
+      var c=d3.color(clusters[d.cl]?clusters[d.cl].color:'#555');
+      return d.f>=8?c.brighter(.28).formatHex():c.formatHex();
+    })
+    .attr('stroke',function(d){return d3.color(clusters[d.cl]?clusters[d.cl].color:'#555').brighter(1.4).formatHex();})
+    .attr('stroke-width',1.5)
+    .attr('filter',function(d){return d.f>=9?'url(#gl'+cid+')':null;});
+
+  // action tag badge
+  gSel.filter(function(d){return !!d.act;}).append('rect')
+    .attr('x',function(d){return rSc(d.f)+3;}).attr('y',-10)
+    .attr('rx',4).attr('height',17)
+    .attr('width',function(d){return d.act.length*6.2+8;})
+    .attr('fill',function(d){return d.act.indexOf('ANEEL')>=0?'#F4C430':'#F4821F';})
+    .attr('opacity',.9);
+  gSel.filter(function(d){return !!d.act;}).append('text')
+    .attr('class','atag')
+    .attr('x',function(d){return rSc(d.f)+7;}).attr('dy',3)
+    .attr('fill',function(d){return d.act.indexOf('ANEEL')>=0?'#1A0D00':'#fff';})
+    .text(function(d){return d.act;});
+
+  gSel.append('text').attr('class','nlbl')
+    .attr('dy',function(d){return rSc(d.f)+14;})
+    .attr('text-anchor','middle')
+    .attr('font-size',function(d){return d.f>=12?'13px':d.f>=7?'11px':'9.5px';})
+    .attr('fill',function(d){return d3.color(clusters[d.cl]?clusters[d.cl].color:'#555').brighter(1.7).formatHex();})
+    .text(function(d){return d.id;});
+
+  sim.on('tick',function(){
+    lSel.attr('x1',function(d){return d.source.x;}).attr('y1',function(d){return d.source.y;})
+        .attr('x2',function(d){return d.target.x;}).attr('y2',function(d){return d.target.y;});
+    gSel.attr('transform',function(d){return 'translate('+d.x+','+d.y+')';});
+
+    hullG.selectAll('*').remove();
+    Object.keys(clusters).forEach(function(key){
+      var pts=sn.filter(function(n){return n.cl===key;}).map(function(n){return [n.x,n.y];});
+      if(pts.length<3) return;
+      var hull=d3.polygonHull(pts);
+      if(!hull) return;
+      var cx=d3.mean(pts,function(p){return p[0];}),cy=d3.mean(pts,function(p){return p[1];});
+      var pad=hull.map(function(p){var dx=p[0]-cx,dy=p[1]-cy,dist=Math.sqrt(dx*dx+dy*dy)||1;return [cx+dx/dist*(dist+40),cy+dy/dist*(dist+40)];});
+      hullG.append('path').attr('d','M'+pad.join('L')+'Z')
+        .attr('fill',clusters[key].color).attr('opacity',.055)
+        .attr('stroke',clusters[key].color).attr('stroke-opacity',.2).attr('stroke-width',1.5).attr('stroke-linejoin','round');
     });
+  });
 
-  const connLinks = links.filter(l=>{
-    const s=typeof l.source==="object"?l.source.id:l.source;
-    const t=typeof l.target==="object"?l.target.id:l.target;
-    return s===d.id||t===d.id;
-  }).sort((a,b)=>b.weight-a.weight);
-  const topConn = connLinks.slice(0,4).map(l=>{
-    const s=typeof l.source==="object"?l.source.id:l.source;
-    const t=typeof l.target==="object"?l.target.id:l.target;
-    const other = s===d.id?t:s;
-    return `${other} (${l.weight})`;
-  }).join("<br>");
-
-  tooltip.style("opacity",1).html(`
-    <strong>${d.id}</strong>
-    <div class="stat">Frequência: ${d.freq} artigos</div>
-    <div class="stat">Cluster: ${clusters[d.cluster]?.label}</div>
-    <div style="margin-top:7px;font-size:11px;color:#7a9cc8">Principais coocorrências:</div>
-    <div style="margin-top:3px;font-size:11px;color:#c8d8ee;line-height:1.7">${topConn}</div>
-  `);
-})
-.on("mousemove", evt => {
-  tooltip
-    .style("left", Math.min(evt.pageX+16, window.innerWidth-240)+"px")
-    .style("top",  Math.min(evt.pageY-10, window.innerHeight-160)+"px");
-})
-.on("mouseout", function(evt, d) {
-  if (selectedNode) return;
-  nodeSel.classed("faded", false);
-  linkSel.classed("highlighted", false).classed("faded", false);
-  tooltip.style("opacity", 0);
-})
-.on("click", function(evt, d) {
-  evt.stopPropagation();
-  if (selectedNode === d.id) {
-    selectedNode = null;
-    nodeSel.classed("faded", false);
-    linkSel.classed("highlighted", false).classed("faded", false);
-    tooltip.style("opacity", 0);
-    return;
+  function getNb(id){
+    var nb=new Set([id]);
+    se.forEach(function(l){
+      var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;
+      if(s===id) nb.add(t); if(t===id) nb.add(s);
+    });
+    return nb;
   }
-  selectedNode = d.id;
-  const {neighbors} = getNeighbors(d.id);
-  nodeSel.classed("faded", nd => !neighbors.has(nd.id));
-  linkSel
-    .classed("highlighted", l => {
-      const s=typeof l.source==="object"?l.source.id:l.source;
-      const t=typeof l.target==="object"?l.target.id:l.target;
-      return s===d.id||t===d.id;
-    })
-    .classed("faded", l => {
-      const s=typeof l.source==="object"?l.source.id:l.source;
-      const t=typeof l.target==="object"?l.target.id:l.target;
-      return s!==d.id&&t!==d.id;
-    });
-});
 
-svg.on("click", () => {
-  selectedNode = null;
-  nodeSel.classed("faded", false);
-  linkSel.classed("highlighted", false).classed("faded", false);
-  tooltip.style("opacity", 0);
-});
+  gSel.on('mouseover',function(evt,d){
+    if(_sel[cid.slice(-1)]) return;
+    var nb=getNb(d.id);
+    gSel.classed('dm',function(n){return !nb.has(n.id);});
+    lSel.classed('hi',function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return s===d.id||t===d.id;})
+        .classed('dm',function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return s!==d.id&&t!==d.id;});
+    var top=se.filter(function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return s===d.id||t===d.id;}).sort(function(a,b){return b.w-a.w;}).slice(0,5).map(function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return '<span style="color:#a8d0f0">'+(s===d.id?t:s)+'</span>';}).join(' &middot; ');
+    var col=clusters[d.cl]?clusters[d.cl].color:'#aaa';
+    showTT(evt,'<strong style="color:'+col+'">'+d.id+'</strong>'
+      +'<div style="color:#3a6080;font-size:10px">'+(clusters[d.cl]?clusters[d.cl].label:'')+'</div>'
+      +(d.desc?'<div style="margin-top:6px;line-height:1.5;color:#c8d8ee;font-size:11px">'+d.desc+'</div>':'')
+      +(d.ref?'<div style="margin-top:6px;font-size:10px;color:#3a7090;font-style:italic">Ref.: '+d.ref+'</div>':'')
+      +'<div style="margin-top:7px;font-size:9.5px;color:#2a4060">Conexões principais:</div>'
+      +'<div style="font-size:10px;margin-top:2px;line-height:1.7">'+top+'</div>',col);
+  })
+  .on('mousemove',mvTT)
+  .on('mouseout',function(evt,d){
+    if(_sel[cid.slice(-1)]) return;
+    gSel.classed('dm',false);lSel.classed('hi',false).classed('dm',false);hideTT();
+  })
+  .on('click',function(evt,d){
+    evt.stopPropagation();
+    var k=cid.slice(-1);
+    if(_sel[k]===d.id){_sel[k]=null;gSel.classed('dm',false);lSel.classed('hi',false).classed('dm',false);hideTT();return;}
+    _sel[k]=d.id;
+    var nb=getNb(d.id);
+    gSel.classed('dm',function(n){return !nb.has(n.id);});
+    lSel.classed('hi',function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return s===d.id||t===d.id;})
+        .classed('dm',function(l){var s=typeof l.source==='object'?l.source.id:l.source,t=typeof l.target==='object'?l.target.id:l.target;return s!==d.id&&t!==d.id;});
+  })
+  .call(d3.drag()
+    .on('start',function(evt,d){if(!evt.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+    .on('drag',function(evt,d){d.fx=evt.x;d.fy=evt.y;})
+    .on('end',function(evt,d){if(!evt.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
 
-// ─── CLUSTER BADGES ──────────────────────────────────────────────────────────
-const clusterDiv = document.getElementById("clusters");
-Object.entries(clusters).forEach(([key, cfg]) => {
-  const badge = document.createElement("div");
-  badge.className = "cluster-badge";
-  badge.innerHTML = `<div class="cluster-dot" style="background:${cfg.color}"></div>${cfg.label}`;
-  badge.onclick = () => {
-    if (selectedNode) return;
-    nodeSel.classed("faded", d => d.cluster !== key);
-    linkSel.classed("faded", l => {
-      const sn = typeof l.source==="object"?l.source:nodeById[l.source];
-      const tn = typeof l.target==="object"?l.target:nodeById[l.target];
-      return sn.cluster !== key && tn.cluster !== key;
-    });
-  };
-  clusterDiv.appendChild(badge);
-});
+  svg.on('click',function(){var k=cid.slice(-1);_sel[k]=null;gSel.classed('dm',false);lSel.classed('hi',false).classed('dm',false);hideTT();});
+  svg.call(d3.zoom().scaleExtent([.3,4]).on('zoom',function(evt){hullG.attr('transform',evt.transform);linkG.attr('transform',evt.transform);nodeG.attr('transform',evt.transform);}));
 
-// Click svg to clear cluster filter too
-svg.on("click", () => {
-  selectedNode = null;
-  nodeSel.classed("faded", false);
-  linkSel.classed("highlighted", false).classed("faded", false);
-  tooltip.style("opacity", 0);
-});
+  // Title
+  var td=document.createElement('div');td.className='ct';
+  td.innerHTML='<h2>'+title+'</h2><p>'+sub+'</p>';cont.appendChild(td);
 
-// ─── COUNTER ─────────────────────────────────────────────────────────────────
-document.getElementById("counter").textContent =
-  `${rawNodes.length} nós · ${rawEdges.length} arestas · 40 artigos`;
+  // Legend
+  var ld=document.createElement('div');ld.className='legend-box';
+  ld.innerHTML='<h4>Clusters Temáticos</h4>'
+    +Object.keys(clusters).map(function(k){return '<div class="lr"><div class="ld" style="background:'+clusters[k].color+'"></div>'+clusters[k].label+'</div>';}).join('')
+    +'<div style="height:8px"></div>'
+    +'<div class="lr"><div class="ll" style="background:#64b0ff;height:3px"></div>Relação forte</div>'
+    +'<div class="lr"><div class="ll" style="background:#64b0ff;height:1.5px;opacity:.35"></div>Relação fraca</div>'
+    +'<div style="margin-top:8px;font-size:9px;color:#1a3050">Nós com badge → ANEEL/MME = Propostas Energisa</div>';
+  cont.appendChild(ld);
 
-// ─── ZOOM ─────────────────────────────────────────────────────────────────────
-const zoom = d3.zoom().scaleExtent([0.4, 4]).on("zoom", evt => {
-  gLinks.attr("transform", evt.transform);
-  gNodes.attr("transform", evt.transform);
-});
-svg.call(zoom);
-
-// ─── BACKGROUND PARTICLES ────────────────────────────────────────────────────
-const bgLayer = svg.insert("g", ":first-child").attr("class","bg-layer");
-for (let i=0; i<60; i++){
-  bgLayer.append("circle")
-    .attr("cx", Math.random()*W).attr("cy", Math.random()*H)
-    .attr("r", Math.random()*1.5+0.3)
-    .attr("fill","#3a5a8a").attr("opacity", Math.random()*0.4+0.05);
+  var ic=document.createElement('div');ic.className='ic';ic.textContent=info;cont.appendChild(ic);
 }
+
+// ── SETORIAL DATA ──────────────────────────────────────────────────────
+var SC={
+  nwa:      {label:'NWA & Postergação',         color:'#00A896',px:.26,py:.27},
+  wacc:     {label:'WACC & Retorno',            color:'#1E5FA8',px:.74,py:.26},
+  stacking: {label:'Value Stacking',            color:'#8E44AD',px:.55,py:.65},
+  roe:      {label:'ROE Adder & Incentivo',     color:'#F4821F',px:.80,py:.62},
+  rab:      {label:'RAB & Reconhecimento',      color:'#27AE60',px:.28,py:.70},
+  amort:    {label:'Amortização & Recuperação', color:'#E67E22',px:.54,py:.20},
+  prop:     {label:'Propostas Energisa → ANEEL',color:'#F4C430',px:.54,py:.44}
+};
+
+var SN=[
+  {id:'NWA',             cl:'nwa',  f:14,desc:'Non-Wire Alternative: portfólio de soluções (BESS, GD, DR) que posterga ou elimina CAPEX convencional de rede.', ref:'BQDM/NYPSC'},
+  {id:'Geo-targeting',   cl:'nwa',  f:9, desc:'Contratação de DERs em área geograficamente delimitada com restrição sistêmica, via licitação competitiva (leilão de relógio).', ref:'BQDM, NEEP'},
+  {id:'BESS como NWA',   cl:'nwa',  f:13,desc:'BESS aceito pela NYPSC como substituto de subestação de US$1,2bi. NYPSC reconheceu equivalência funcional e retorno regulatório igual ao convencional.', ref:'BQDM NYPSC 2014'},
+  {id:'T&D Deferral',    cl:'nwa',  f:8, desc:'Postergação de investimentos em T&D: US$30–200/kW-ano evitados em NE-EUA. BQDM: US$200mi vs US$1,2bi convencional.', ref:'NEEP, ConEd'},
+  {id:'Demand Response', cl:'nwa',  f:7, desc:'Programas de DR como componente de portfólio NWA, contratados via leilão de relógio descendente com monitoramento trimestral.', ref:'BQDM'},
+  {id:'Real Option',     cl:'nwa',  f:6, desc:'NWA como opção real: posterga CAPEX e evita ativo encalhado se previsão de carga cair. Locational value de DER pode superar T&D convencional.', ref:'MIT UoF 2016'},
+  {id:'WACC',            cl:'wacc', f:13,desc:'Custo médio ponderado de capital. Incerteza regulatória sobre recuperação de novos ativos (BESS, SMI) eleva WACC das distribuidoras.', ref:'MIT UoF 2016'},
+  {id:'TOTEX',           cl:'wacc', f:10,desc:'Total Expenditure: equaliza incentivos entre CapEx e OpEx. Modelo RIIO/Ofgem elimina viés contra NWA e BESS de terceiros.', ref:'RIIO/Ofgem UK'},
+  {id:'Revenue Cap',     cl:'wacc', f:8, desc:'Cap de receita multi-anual (5–8 anos). Garante certeza regulatória e incentivo à eficiência produtiva com profit sharing.', ref:'RIIO, MIT UoF'},
+  {id:'Decoupling',      cl:'wacc', f:6, desc:'Separação entre receita do DSO e volume vendido. Elimina incentivo contra eficiência e GD; reduz prêmio de risco no WACC.', ref:'MIT UoF'},
+  {id:'Risco Regulatório',cl:'wacc',f:7, desc:'Incerteza ex-post sobre aprovação de novos ativos eleva custo de capital. Aprovação ex-ante (prospectiva) reduz WACC e beneficia tarifas.', ref:'MIT UoF, RIIO'},
+  {id:'Value Stacking',  cl:'stacking',f:13,desc:'BESS e DERs prestam múltiplos serviços simultâneos gerando múltiplos fluxos de receita: mercado atacadista + distribuição + cliente.', ref:'ConEd DSIP 2025'},
+  {id:'Mercado Atacadista',cl:'stacking',f:8,desc:'ICAP/UCAP, energia NYISO, serviços ancilares (regulação de frequência, reservas), demand response emergencial.', ref:'NYISO/ConEd'},
+  {id:'Serv. Distribuição',cl:'stacking',f:8,desc:'Alívio de pico (T&D deferral), suporte de tensão, qualidade e resiliência local, substituição de CAPEX convencional.', ref:'ConEd DSIP 2025'},
+  {id:'Dupla Tributação', cl:'stacking',f:7,desc:'Barreira crítica: BESS taxado na carga E na descarga. Eliminar dupla tributação é pré-condição para viabilidade econômica.', ref:'FERC 841, EU Directive'},
+  {id:'ROE Adder',       cl:'roe',  f:12,desc:'Incremento no ROE (até +100bps) condicionado a metas de NWA, diversidade de DER e custo/MW < convencional. Caso BQDM NYPSC 2014.', ref:'BQDM NYPSC'},
+  {id:'Fator Q Digital', cl:'roe',  f:9, desc:'Proposta Energisa: extensão do Fator Q da ANEEL para metas de modernização — % SMI, diversidade DER, custo/UC vs. convencional.', ref:'Energisa/ANEEL', act:'→ ANEEL'},
+  {id:'Performance Metas',cl:'roe', f:7, desc:'45bps: ≥41MW NWA customer-side · 25bps: diversidade de provedores · 30bps: portfólio abaixo do $/MW convencional.', ref:'BQDM'},
+  {id:'Sandbox ROE',     cl:'roe',  f:6, desc:'Sandbox para testar ROE Adder vinculado a BESS como NWA — metas aferíveis: MW adiados, R$/MW vs. convencional.', ref:'Energisa/MME', act:'→ MME'},
+  {id:'RAB Digital',     cl:'rab',  f:11,desc:'Reconhecimento integral de SMI, DERMS, comunicação e software na Base de Remuneração de Ativos com vida útil definida.', ref:'Portaria 126/2026', act:'→ ANEEL'},
+  {id:'Regulatory Asset',cl:'rab',  f:8, desc:'Contratos de NWA (BESS de terceiros, GD) contabilizados como ativo regulatório intangível na RAB com retorno garantido.', ref:'NYPSC, Sandbox'},
+  {id:'Viés CapEx',      cl:'rab',  f:7, desc:'Sob custo de serviço, retorno só sobre CapEx. Cria incentivo perverso contra NWA (OPEX). Modelo TOTEX elimina esse viés.', ref:'MIT UoF, RIIO'},
+  {id:'Aprovação Ex-Ante',cl:'rab', f:6, desc:'Aprovação prospectiva de custos de modernização reduz risco de rejeição ex-post, diminui WACC e beneficia consumidores.', ref:'MIT UoF'},
+  {id:'Amortização 10a', cl:'amort',f:10,desc:'NYPSC determinou 10 anos (não 5): modicidade tarifária preservada + alinhado à vida útil real dos ativos. Precedente direto para ACB MME.', ref:'BQDM NYPSC 2014'},
+  {id:'ACB 10 Anos',     cl:'amort',f:8, desc:'Portaria 126/2026 exige ACB com horizonte mínimo de 10 anos — alinhado ao precedente BQDM. Inclui hardware, comunicação e software.', ref:'Portaria 126/2026', act:'→ MME'},
+  {id:'Vida Útil SMI',   cl:'amort',f:7, desc:'Hardware: 12–15a · Comunicação (hub/PLC/RF): 5–8a (risco 2G/3G) · Software: 3–5a. Proposta técnica à ANEEL.', ref:'UK Programme', act:'→ ANEEL'},
+  {id:'Flex-First',      cl:'prop', f:11,desc:'Proposta à ANEEL/MME: obrigação de comparar custo de flexibilidade vs. reforço antes de autorizar expansão convencional — replicando EU Clean Energy Package.', ref:'EU CEP, Energisa', act:'→ ANEEL'},
+  {id:'Plano Digital.',  cl:'prop', f:9, desc:'Plano de Digitalização submetido ao MME como base de dados primária para RAB digital e benchmarking de modernização do Grupo Energisa.', ref:'Portaria 126/2026'},
+  {id:'BESS NWA Brasil', cl:'prop', f:8, desc:'Proposta de Sandbox ANEEL para teste de BESS como NWA em área de restrição sistêmica — meta em MW adiados e R$/MW vs. convencional.', ref:'Energisa/ANEEL', act:'→ ANEEL'},
+];
+
+var SE=[
+  {source:'NWA',target:'Geo-targeting',w:800},{source:'NWA',target:'BESS como NWA',w:900},{source:'NWA',target:'T&D Deferral',w:700},{source:'NWA',target:'Demand Response',w:500},{source:'NWA',target:'Real Option',w:650},
+  {source:'BESS como NWA',target:'Geo-targeting',w:600},{source:'BESS como NWA',target:'T&D Deferral',w:650},{source:'BESS como NWA',target:'Real Option',w:580},
+  {source:'WACC',target:'TOTEX',w:750},{source:'WACC',target:'Revenue Cap',w:700},{source:'WACC',target:'Risco Regulatório',w:800},{source:'WACC',target:'Decoupling',w:500},
+  {source:'TOTEX',target:'Revenue Cap',w:600},{source:'Risco Regulatório',target:'Decoupling',w:400},
+  {source:'Value Stacking',target:'Mercado Atacadista',w:750},{source:'Value Stacking',target:'Serv. Distribuição',w:800},{source:'Value Stacking',target:'Dupla Tributação',w:700},{source:'Mercado Atacadista',target:'Serv. Distribuição',w:500},
+  {source:'ROE Adder',target:'Fator Q Digital',w:850},{source:'ROE Adder',target:'Performance Metas',w:900},{source:'ROE Adder',target:'Sandbox ROE',w:700},{source:'Fator Q Digital',target:'Performance Metas',w:600},
+  {source:'RAB Digital',target:'Regulatory Asset',w:800},{source:'RAB Digital',target:'Viés CapEx',w:700},{source:'RAB Digital',target:'Aprovação Ex-Ante',w:750},{source:'Viés CapEx',target:'TOTEX',w:700},
+  {source:'Amortização 10a',target:'ACB 10 Anos',w:850},{source:'Amortização 10a',target:'Vida Útil SMI',w:750},{source:'ACB 10 Anos',target:'Vida Útil SMI',w:600},
+  {source:'Flex-First',target:'BESS NWA Brasil',w:750},{source:'Flex-First',target:'Plano Digital.',w:600},{source:'BESS NWA Brasil',target:'Sandbox ROE',w:650},
+  {source:'NWA',target:'Value Stacking',w:600},{source:'NWA',target:'RAB Digital',w:700},
+  {source:'BESS como NWA',target:'Value Stacking',w:700},{source:'BESS como NWA',target:'ROE Adder',w:650},{source:'BESS como NWA',target:'BESS NWA Brasil',w:800},
+  {source:'T&D Deferral',target:'Flex-First',w:650},{source:'Demand Response',target:'Flex-First',w:550},
+  {source:'WACC',target:'ROE Adder',w:700},{source:'WACC',target:'RAB Digital',w:650},
+  {source:'TOTEX',target:'Viés CapEx',w:800},{source:'TOTEX',target:'RAB Digital',w:650},
+  {source:'Revenue Cap',target:'Amortização 10a',w:500},{source:'Risco Regulatório',target:'Aprovação Ex-Ante',w:700},
+  {source:'Value Stacking',target:'ROE Adder',w:600},{source:'Dupla Tributação',target:'BESS NWA Brasil',w:550},
+  {source:'ROE Adder',target:'RAB Digital',w:600},{source:'Fator Q Digital',target:'Plano Digital.',w:650},
+  {source:'RAB Digital',target:'Amortização 10a',w:600},{source:'RAB Digital',target:'ACB 10 Anos',w:700},{source:'RAB Digital',target:'Flex-First',w:600},
+  {source:'Regulatory Asset',target:'BESS NWA Brasil',w:600},{source:'Aprovação Ex-Ante',target:'Plano Digital.',w:500},
+  {source:'Performance Metas',target:'Plano Digital.',w:500},{source:'Amortização 10a',target:'Plano Digital.',w:500},
+  {source:'Geo-targeting',target:'Flex-First',w:600},{source:'Real Option',target:'RAB Digital',w:500},
+];
+
+// ── CIENTÍFICO DATA ────────────────────────────────────────────────────
+var CC={
+  dso:      {label:'DSO & Digitalização',        color:'#00A896',px:.27,py:.27},
+  flex:     {label:'Mercados de Flexibilidade',  color:'#8E44AD',px:.73,py:.27},
+  reg:      {label:'Regulação de Incentivo',     color:'#1E5FA8',px:.27,py:.68},
+  bess:     {label:'BESS & Value Stacking',      color:'#E67E22',px:.73,py:.68},
+  prop:     {label:'Propostas → ANEEL (Brasil)', color:'#F4C430',px:.5, py:.46}
+};
+
+var CN=[
+  {id:'Digitalização RAB', cl:'dso', f:14,desc:'A01 (Portugal): digitalização melhora NPV do DSO com impacto tarifário <2%. B19 (DTU): 11 feedback loops — reconhecer CapEx digital na RAB é pré-condição para modernização.', ref:'A01, B19', act:'→ ANEEL'},
+  {id:'Feedback Loops',    cl:'dso', f:9, desc:'B19 (DTU/AUS): 11 loops regulatórios. Loop crítico negativo: regulação em CAPEX físico cria viés sistêmico contra investimento em OPEX digital.', ref:'B19'},
+  {id:'Smart Grid Innov.', cl:'dso', f:10,desc:'B05 (GB/ITA): cost-pass-through gerou 3× mais patentes de smart grid que WACC adder. O mecanismo regulatório escolhido define o tipo e a intensidade da inovação.', ref:'B05'},
+  {id:'Smart Meter/AMI',   cl:'dso', f:9, desc:'A02: 48 DSOs europeus digitalizando redes LV. B13 (Oldenburg): rollout de medidores exige múltiplos atores heterogêneos — não é decisão puramente técnica.', ref:'A02, B13'},
+  {id:'Hosting Capacity',  cl:'dso', f:7, desc:'B17 (Plexigrid): framework holístico para gestão em tempo real de capacidade de hospedagem — base para planejamento ativo de DER.', ref:'B17'},
+  {id:'Situational Aware.',cl:'dso', f:6, desc:'A13 (USP/UFMG): artigo brasileiro no portfólio. Método de diagnóstico de redes ativas baseado em Situational Awareness — aplicável às distribuidoras Energisa.', ref:'A13'},
+  {id:'Flex-First (EU)',   cl:'flex',f:13,desc:'A04 + B04 + B07: EU Clean Energy Package já obriga DSOs a procurar flexibilidade antes do reforço. Princípio regulatório consolidado em múltiplas jurisdições.', ref:'A04, B04, B07'},
+  {id:'LFM Segmentação',   cl:'flex',f:9, desc:'B09 (INESC-TEC/Comillas): mercados locais por grid segmentation calculam virtual buses por zona. Elimina problema do baseline e reduz custos de contratação.', ref:'B09'},
+  {id:'TSO-DSO Coord.',    cl:'flex',f:8, desc:'A10 (Texas Tech) + B14 (Comillas): modelo bi-nível resolve congestionamento D+0/D+1. Cap-and-floor garante eficiência na ativação de flexibilidade.', ref:'A10, B14'},
+  {id:'VPP Política',      cl:'flex',f:10,desc:'B04 (Global): VPP é instrumento central de política energética. Barreiras persistentes: frameworks fragmentados, dupla participação, valoração inadequada.', ref:'B04'},
+  {id:'Demand Response',   cl:'flex',f:8, desc:'A19 (Grenoble): real options mostra que DR é ótimo para restrições de 0,2% do ano. Aguardar+DR supera investimento determinístico no pior caso.', ref:'A19'},
+  {id:'Prosumer & RECs',   cl:'flex',f:7, desc:'A08 (Alemanha): energy sharing em RECs reduz carregamento de transformadores em 68% e de linhas em 62% em cenário 2037 com alta penetração de DER.', ref:'A08'},
+  {id:'Capacidade Virtual',cl:'flex',f:7, desc:'B08 (E-REDES Portugal): planejamento híbrido incorpora capacidade virtual de flexibilidade como variável de decisão — pode adiar expansão física de rede.', ref:'B08'},
+  {id:'DEA 2ª Geração',    cl:'reg', f:12,desc:'A03 (Brasil/ANEEL): DEA melhorou eficiência pós-2011 mas mede apenas OPEX histórico. Expandir métricas para incluir % SMI, DER integrado e flexibilidade contratada.', ref:'A03, B06', act:'→ ANEEL'},
+  {id:'Sandbox Regulat.',  cl:'reg', f:11,desc:'B12 (EMRA/Turquia): framework de 4 dimensões testado em 20+ países. B05 (GB): sandbox gerou 3× mais patentes. Condição necessária para VPP, LFM e BESS.', ref:'B05, B12', act:'→ ANEEL'},
+  {id:'Revenue Cap Híbrido',cl:'reg',f:9, desc:'B12 (Kassel): hybrid cap (revenue+price) melhora welfare social vs. cap puro. Elimina incentivo distorcido de oferta excessiva no ano-base regulatório.', ref:'B11, B12'},
+  {id:'Cost-Pass-Through', cl:'reg', f:8, desc:'B01 (TU Berlin/CBS): cost-pass-through gerou impacto causal positivo em patentes smart grid no Reino Unido. WACC approach (Itália) não surtiu efeito sem EC funding.', ref:'B01'},
+  {id:'Incentive Reg.',    cl:'reg', f:7, desc:'A07 (Finlândia): regulação mal calibrada → retornos excessivos para DSOs de baixo risco. Regulação deve refletir risco real do investimento em modernização.', ref:'A03, A07'},
+  {id:'Aprovação Ex-Ante', cl:'reg', f:7, desc:'B03 (Suécia): revenue cap com alta incerteza induz subinvestimento por aversão a risco. Aprovação prospectiva de CapEx digital reduz WACC e beneficia tarifas.', ref:'B03, A07'},
+  {id:'BESS Value Stack.',  cl:'bess',f:13,desc:'A06 (Irlanda) + B06 (UT Austin): BESS viável só com múltiplos mercados simultâneos. Reduz operating costs em 40% e gera NPV de US$3M em 20 anos como NWA.', ref:'A06, B06'},
+  {id:'Sem Dupla Tributação',cl:'bess',f:9,desc:'A06 + FERC 841 + EU Directive: eliminar dupla tributação e restrição de dupla participação em mercados é pré-condição para viabilidade econômica do BESS.', ref:'A06, B20', act:'→ ANEEL'},
+  {id:'NWA Bilevel Pricing',cl:'bess',f:8, desc:'B06 (UT Austin): bilevel optimization determina sinal de preço locacional que garante ROI ao investidor DER e minimiza custo sistêmico simultaneamente.', ref:'B06'},
+  {id:'d-LMPs',            cl:'bess',f:6, desc:'B13 (MIT): preços locacionais de distribuição remuneram DERs por localização e horário. Estado da arte global — requer reforma regulatória profunda.', ref:'B13'},
+  {id:'Resiliência Rede',  cl:'bess',f:7, desc:'A16 (LSTM/Oulu): co-otimização de DR e resiliência melhora confiabilidade em 5,3% sem grandes CapEx. BESS+DR como solução integrada de modernização.', ref:'A16'},
+  {id:'RAB Digital BR',    cl:'prop',f:12,desc:'Proposta à ANEEL: reconhecer SMI, DERMS e comunicação na RAB com vida útil de 12–15a (hardware) e 3–5a (software). Evidência: A01 Portugal.', ref:'A01, B19', act:'→ ANEEL'},
+  {id:'Sandbox ANEEL',     cl:'prop',f:11,desc:'Proposta estruturada: Sandbox ANEEL para testar (i) BESS como NWA; (ii) LFM por segmentação; (iii) VPP de prosumidores Energisa. Base: B05 GB e B12 Turquia.', ref:'B05, B12', act:'→ ANEEL'},
+  {id:'DEA Modernização',  cl:'prop',f:9, desc:'Proposta à ANEEL: expandir DEA para incluir % UCs com SMI, flexibilidade contratada de terceiros, penetração de DER e índices de digitalização.', ref:'A03, B06', act:'→ ANEEL'},
+  {id:'Flex-First Brasil', cl:'prop',f:8, desc:'Proposta ANEEL/MME: metodologia de comparação flex vs. reforço como condição prévia ao investimento — replicando EU Clean Energy Package.', ref:'A04, B04', act:'→ MME'},
+  {id:'WACC Ex-Ante BR',   cl:'prop',f:7, desc:'Argumentar que aprovação prospectiva de CapEx digital reduz prêmio de risco e WACC — evidências: Finlândia (retornos excessivos) e Suécia (subinvestimento).', ref:'A07, B03', act:'→ ANEEL'},
+];
+
+var CE=[
+  {source:'Digitalização RAB',target:'Feedback Loops',w:850},{source:'Digitalização RAB',target:'Smart Grid Innov.',w:750},{source:'Digitalização RAB',target:'Smart Meter/AMI',w:700},
+  {source:'Smart Grid Innov.',target:'Smart Meter/AMI',w:700},{source:'Smart Grid Innov.',target:'Hosting Capacity',w:500},{source:'Feedback Loops',target:'Hosting Capacity',w:400},{source:'Smart Meter/AMI',target:'Situational Aware.',w:450},
+  {source:'Flex-First (EU)',target:'LFM Segmentação',w:850},{source:'Flex-First (EU)',target:'TSO-DSO Coord.',w:750},{source:'Flex-First (EU)',target:'Demand Response',w:700},{source:'Flex-First (EU)',target:'Capacidade Virtual',w:700},
+  {source:'LFM Segmentação',target:'TSO-DSO Coord.',w:600},{source:'LFM Segmentação',target:'Capacidade Virtual',w:600},
+  {source:'VPP Política',target:'Prosumer & RECs',w:700},{source:'VPP Política',target:'Demand Response',w:600},{source:'Prosumer & RECs',target:'Capacidade Virtual',w:500},
+  {source:'DEA 2ª Geração',target:'Sandbox Regulat.',w:700},{source:'DEA 2ª Geração',target:'Incentive Reg.',w:800},{source:'Sandbox Regulat.',target:'Cost-Pass-Through',w:700},
+  {source:'Revenue Cap Híbrido',target:'Aprovação Ex-Ante',w:700},{source:'Cost-Pass-Through',target:'Incentive Reg.',w:600},{source:'Aprovação Ex-Ante',target:'Incentive Reg.',w:600},
+  {source:'BESS Value Stack.',target:'Sem Dupla Tributação',w:900},{source:'BESS Value Stack.',target:'NWA Bilevel Pricing',w:800},{source:'BESS Value Stack.',target:'Resiliência Rede',w:650},
+  {source:'Sem Dupla Tributação',target:'NWA Bilevel Pricing',w:700},{source:'d-LMPs',target:'NWA Bilevel Pricing',w:650},{source:'Resiliência Rede',target:'d-LMPs',w:400},
+  {source:'RAB Digital BR',target:'Sandbox ANEEL',w:700},{source:'RAB Digital BR',target:'DEA Modernização',w:700},{source:'Sandbox ANEEL',target:'Flex-First Brasil',w:750},
+  {source:'DEA Modernização',target:'Flex-First Brasil',w:600},{source:'Flex-First Brasil',target:'WACC Ex-Ante BR',w:600},{source:'RAB Digital BR',target:'WACC Ex-Ante BR',w:600},
+  {source:'Digitalização RAB',target:'RAB Digital BR',w:900},{source:'Feedback Loops',target:'RAB Digital BR',w:750},{source:'Smart Grid Innov.',target:'Cost-Pass-Through',w:700},
+  {source:'Smart Meter/AMI',target:'RAB Digital BR',w:650},{source:'Flex-First (EU)',target:'Flex-First Brasil',w:900},{source:'LFM Segmentação',target:'Sandbox ANEEL',w:800},
+  {source:'VPP Política',target:'Sandbox ANEEL',w:750},{source:'Capacidade Virtual',target:'Flex-First Brasil',w:650},{source:'TSO-DSO Coord.',target:'Flex-First Brasil',w:600},
+  {source:'DEA 2ª Geração',target:'DEA Modernização',w:900},{source:'Sandbox Regulat.',target:'Sandbox ANEEL',w:900},{source:'Revenue Cap Híbrido',target:'WACC Ex-Ante BR',w:700},
+  {source:'Aprovação Ex-Ante',target:'WACC Ex-Ante BR',w:800},{source:'Cost-Pass-Through',target:'RAB Digital BR',w:650},
+  {source:'BESS Value Stack.',target:'Sandbox ANEEL',w:800},{source:'Sem Dupla Tributação',target:'Sandbox ANEEL',w:850},{source:'NWA Bilevel Pricing',target:'Flex-First Brasil',w:700},
+  {source:'Resiliência Rede',target:'RAB Digital BR',w:550},{source:'d-LMPs',target:'DEA Modernização',w:500},
+  {source:'Demand Response',target:'Flex-First Brasil',w:600},{source:'Prosumer & RECs',target:'Sandbox ANEEL',w:600},
+  {source:'Hosting Capacity',target:'DEA Modernização',w:500},{source:'Situational Aware.',target:'DEA Modernização',w:450},
+];
+
+window.addEventListener('load',function(){
+  build('ps',SN,SE,SC,
+    'Eixo Setorial — Teia de Dimensões Regulatórias',
+    'Conceitos conectados por força de relação · Badges → ANEEL/MME = Propostas Prioritárias do Grupo Energisa',
+    SN.length+' nós · '+SE.length+' arestas · 6 clusters · Cases: BQDM, RIIO, MIT UoF, ConEd DSIP');
+  build('pc',CN,CE,CC,
+    'Eixo Científico — Teia de Recomendações da Literatura (40 Artigos)',
+    'Conceitos conectados por força de relação · Badges → ANEEL/MME = Propostas do Grupo Energisa à ANEEL',
+    CN.length+' nós · '+CE.length+' arestas · 5 clusters · 40 artigos ProKnow-C 2020–2026');
+});
 </script>
 </body>
 </html>
